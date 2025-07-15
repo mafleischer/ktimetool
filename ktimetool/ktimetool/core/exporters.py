@@ -27,9 +27,96 @@ class BaseExporter:
         self.output_path = self.out_dir / today / name
         self.output_path.mkdir(parents=True, exist_ok=True)
 
+    # def _get_filename_base(self) -> str:
+    #     """Generate base filename."""
+    #     return f"timesheet_{self.name}_{self.transformations.date_range.replace(' to ', '_').replace(' ', '_')}"
+    #
     def _get_filename_base(self) -> str:
-        """Generate base filename."""
-        return f"timesheet_{self.name}_{self.transformations.date_range.replace(' to ', '_').replace(' ', '_')}"
+        """Generate base filename with start and end dates from data."""
+        if not self.transformations.daily_aggregated:
+            return f"timesheet_{self.name}"
+
+        # Get all dates from the data
+        dates = []
+        for (date_str, _), _ in self.transformations.daily_aggregated.items():
+            try:
+                # Parse date string like "Fri May 2 2025"
+                date_obj = self._parse_date_string(date_str)
+                dates.append(date_obj)
+            except:
+                continue
+
+        if not dates:
+            return f"timesheet_{self.name}"
+
+        # Sort dates to get start and end
+        dates.sort()
+        start_date = dates[0]
+        end_date = dates[-1]
+
+        # Format as DD-MM for start and end dates, and YYYY for year
+        start_str = start_date.strftime("%d-%m")
+        end_str = end_date.strftime("%d-%m")
+        year = start_date.year
+
+        return f"timesheet_{self.name}_{start_str}_{end_str}_{year}"
+
+    def _parse_date_string(self, date_str: str) -> datetime:
+        """Parse date string with fallback for different locales."""
+        # Try different date formats
+        formats = [
+            "%a %b %d %Y",  # English format
+        ]
+
+        for fmt in formats:
+            try:
+                return datetime.strptime(date_str, fmt)
+            except ValueError:
+                continue
+
+        # If standard parsing fails, try to parse manually
+        try:
+            # Split the string: ['Fri', 'May', '2', '2025']
+            parts = date_str.split()
+            if len(parts) == 4:
+                day_name, month_name, day, year = parts
+
+                # Map month names to numbers
+                month_map = {
+                    "Jan": 1,
+                    "Feb": 2,
+                    "Mar": 3,
+                    "Apr": 4,
+                    "May": 5,
+                    "Jun": 6,
+                    "Jul": 7,
+                    "Aug": 8,
+                    "Sep": 9,
+                    "Oct": 10,
+                    "Nov": 11,
+                    "Dec": 12,
+                    "Januar": 1,
+                    "Februar": 2,
+                    "März": 3,
+                    "April": 4,
+                    "Mai": 5,
+                    "Juni": 6,
+                    "Juli": 7,
+                    "August": 8,
+                    "September": 9,
+                    "Oktober": 10,
+                    "November": 11,
+                    "Dezember": 12,
+                }
+
+                month_num = month_map.get(month_name)
+                if month_num:
+                    return datetime(int(year), month_num, int(day))
+
+        except (ValueError, IndexError):
+            pass
+
+        raise ValueError(f"Unable to parse date string: {date_str}")
 
     def _get_header_text(self) -> str:
         """Get header text from file or fallback to default."""
