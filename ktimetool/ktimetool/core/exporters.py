@@ -31,6 +31,25 @@ class BaseExporter:
         """Generate base filename."""
         return f"timesheet_{self.name}_{self.transformations.date_range.replace(' to ', '_').replace(' ', '_')}"
 
+    def _get_header_text(self) -> str:
+        """Get header text from file or fallback to default."""
+        header_file = (
+            Path.home()
+            / "ktimetool"
+            / "include"
+            / "timesheet_headers"
+            / f"{self.name}.txt"
+        )
+
+        if header_file.exists():
+            try:
+                with open(header_file, "r", encoding="utf-8") as f:
+                    return f.read().strip()
+            except Exception:
+                pass  # Fall back to default
+
+        return ""
+
 
 class ExcelExporter(BaseExporter):
     """Export to Excel format."""
@@ -68,11 +87,7 @@ class ExcelExporter(BaseExporter):
         sheet = wb.active
 
         # Add header
-        header_text = f"""Timesheet
-von Max Mustermann
-für {self.name}
-VERTRAG Nr. 12345
-Projekt: 123456"""
+        header_text = self._get_header_text()
         sheet.cell(row=1, column=2, value=header_text)
 
         # Adjust column widths
@@ -128,7 +143,7 @@ class PDFExporter(BaseExporter):
             <meta charset="UTF-8">
             <style>
                 body { font-family: Arial, sans-serif; margin: 20px; }
-                .header { margin-bottom: 30px; }
+                .header { margin-bottom: 30px; white-space: pre-line; }
                 .header h1 { margin: 0; }
                 .header p { margin: 5px 0; }
                 table { border-collapse: collapse; width: 100%; margin-bottom: 30px; }
@@ -141,12 +156,9 @@ class PDFExporter(BaseExporter):
             </style>
         </head>
         <body>
+            <h1>Timesheet</h1>
             <div class="header">
-                <h1>Timesheet</h1>
-                <p>von Max Mustermann</p>
-                <p>für {{ name }}</p>
-                <p>VERTRAG Nr. 12345</p>
-                <p>Projekt: 123456</p>
+                {{ header_text }}
             </div>
             
             <table>
@@ -189,7 +201,7 @@ class PDFExporter(BaseExporter):
         # Render template
         template = Template(html_template)
         html_content = template.render(
-            name=self.name,
+            header_text=self._get_header_text(),
             daily_data=list(self.transformations.daily_aggregated.keys()),
             daily_aggregated=self.transformations.daily_aggregated,
             total_time=self.transformations.total_time_formatted,

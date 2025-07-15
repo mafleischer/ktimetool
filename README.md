@@ -1,2 +1,3 @@
-# ktimereport
-Make reports from a CSV export of KTimeTracker
+# KTimeReport
+
+A CLI tool for processing KTimeTracker exports...
