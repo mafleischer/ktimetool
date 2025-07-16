@@ -27,10 +27,6 @@ class BaseExporter:
         self.output_path = self.out_dir / today / name
         self.output_path.mkdir(parents=True, exist_ok=True)
 
-    # def _get_filename_base(self) -> str:
-    #     """Generate base filename."""
-    #     return f"timesheet_{self.name}_{self.transformations.date_range.replace(' to ', '_').replace(' ', '_')}"
-    #
     def _get_filename_base(self) -> str:
         """Generate base filename with start and end dates from data."""
         if not self.transformations.daily_aggregated:
