@@ -130,6 +130,8 @@ class InvoiceGenerator:
         base_data["invoice"]["customer_name"] = self.transformations.customer_name
         base_data["invoice"]["date_range"] = self.transformations.date_range
 
+        print(base_data)
+
         return base_data
 
     def _render_html(self, invoice_data: Dict) -> str:
@@ -166,67 +168,6 @@ class InvoiceGenerator:
         )
 
         return {"pdf": pdf_path}
-
-    def generate_docx(self, processor, task_total: bool = True) -> Path:
-        """Generate DOCX invoice."""
-        invoice_data = self._prepare_invoice_data(processor, task_total)
-
-        # Create DOCX document
-        doc = Document()
-
-        # Add header
-        header = doc.add_heading(
-            f"Invoice R{invoice_data['invoice']['customer_id']}-{invoice_data['invoice']['invoice_number']}",
-            0,
-        )
-
-        # Add customer info
-        doc.add_paragraph(f"Customer: {invoice_data['invoice']['customer_name']}")
-        doc.add_paragraph(f"Date: {invoice_data['invoice']['invoice_date']}")
-        doc.add_paragraph(f"Period: {invoice_data['invoice']['date_range']}")
-        doc.add_paragraph("")
-
-        # Add table with items
-        table = doc.add_table(rows=1, cols=5)
-        table.style = "Table Grid"
-
-        # Header row
-        hdr_cells = table.rows[0].cells
-        hdr_cells[0].text = "Description"
-        hdr_cells[1].text = "Quantity"
-        hdr_cells[2].text = "Unit Price"
-        hdr_cells[3].text = "Tax %"
-        hdr_cells[4].text = "Total"
-
-        # Data rows
-        for item in invoice_data["invoice"]["items"]:
-            row_cells = table.add_row().cells
-            row_cells[0].text = item["description"]
-            row_cells[1].text = f"{item['quantity']:.1f}h"
-            row_cells[2].text = f"€{item['unit_price']:.2f}"
-            row_cells[3].text = f"{item['tax']:.0f}%"
-            row_cells[4].text = f"€{item['total']:.2f}"
-
-        # Add totals
-        doc.add_paragraph("")
-        doc.add_paragraph(f"Subtotal: €{invoice_data['invoice']['subtotal']}")
-
-        vat_rate = invoice_data["invoice"]["vat"]
-        if isinstance(vat_rate, str):
-            vat_amount = float(vat_rate)
-        else:
-            vat_amount = vat_rate
-
-        doc.add_paragraph(f"VAT (19%): €{vat_amount:.2f}")
-        doc.add_paragraph(f"Total: €{invoice_data['invoice']['total']}")
-
-        # Save document with correct filename format
-        customer_id = invoice_data["invoice"]["customer_id"]
-        invoice_number = invoice_data["invoice"]["invoice_number"]
-        docx_path = self.out_dir / f"R{customer_id}-{invoice_number}.docx"
-        doc.save(docx_path)
-
-        return docx_path
 
     def get_invoice_summary(self, processor, task_total: bool = True) -> Dict:
         """Get invoice summary for display purposes."""

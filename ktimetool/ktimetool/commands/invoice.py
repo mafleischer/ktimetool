@@ -52,7 +52,7 @@ def show(
         for item in invoice_summary["items"]:
             table.add_row(
                 item["description"],
-                f"{item['quantity']:.1f}h",
+                f"{item['quantity']:.2f}h",
                 f"€{item['unit_price']:.2f}",
                 f"€{item['total']:.2f}",
             )

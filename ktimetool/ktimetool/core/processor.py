@@ -114,7 +114,7 @@ class TimesheetProcessor:
 
     def _minutes_to_float(self, minutes: int) -> float:
         """Convert minutes to decimal hours."""
-        return round(minutes / 60.0, 1)
+        return round(minutes / 60.0, 2)
 
     def _calculate_total_time(self, df: pd.DataFrame) -> tuple[str, float]:
         """Calculate total time worked."""
