@@ -61,22 +61,44 @@ class BaseExporter:
         """Parse date string with fallback for different locales."""
         # Try different date formats
         formats = [
-            "%a %b %d %Y",  # English format
+            "%a %b %d %Y",  # English format like "Mon May 5 2025"
         ]
 
+        # First try standard datetime parsing
         for fmt in formats:
             try:
-                return datetime.strptime(date_str, fmt)
-            except ValueError:
+                # Temporarily set locale to C for English parsing
+                original_locale = locale.getlocale(locale.LC_TIME)
+                try:
+                    locale.setlocale(locale.LC_TIME, "C")
+                    return datetime.strptime(date_str, fmt)
+                finally:
+                    if original_locale[0] is not None:
+                        locale.setlocale(locale.LC_TIME, original_locale)
+            except (ValueError, locale.Error):
                 continue
 
-        # If standard parsing fails, try to parse manually
+        # If standard parsing fails, try to parse German format "Mo, 5.5.25"
+        try:
+            import re
+
+            # Match pattern like "Mo, 5.5.25" or "Di, 10.12.24"
+            german_pattern = r"^[A-Za-z]{2}, (\d{1,2})\.(\d{1,2})\.(\d{2})$"
+            match = re.match(german_pattern, date_str)
+            if match:
+                day, month, year_short = match.groups()
+                # Convert 2-digit year to 4-digit (assuming 20xx)
+                year = int(f"20{year_short}")
+                return datetime(year, int(month), int(day))
+        except (ValueError, AttributeError):
+            pass
+
+        # If German format parsing fails, try manual parsing for English format
         try:
             # Split the string: ['Fri', 'May', '2', '2025']
             parts = date_str.split()
             if len(parts) == 4:
                 day_name, month_name, day, year = parts
-
                 # Map month names to numbers
                 month_map = {
                     "Jan": 1,
@@ -104,11 +126,9 @@ class BaseExporter:
                     "November": 11,
                     "Dezember": 12,
                 }
-
                 month_num = month_map.get(month_name)
                 if month_num:
                     return datetime(int(year), month_num, int(day))
-
         except (ValueError, IndexError):
             pass
 

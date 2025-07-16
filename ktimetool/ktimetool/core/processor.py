@@ -24,10 +24,10 @@ class TimesheetProcessor:
         # Set German locale for date formatting
         try:
             locale.setlocale(locale.LC_TIME, "de_DE.UTF-8")
-        except locale.Error:
+        except (locale.Error, OSError):
             try:
                 locale.setlocale(locale.LC_TIME, "de_DE")
-            except locale.Error:
+            except (locale.Error, OSError):
                 # Fallback if German locale is not available
                 pass
 
@@ -68,16 +68,25 @@ class TimesheetProcessor:
         )
 
     def _filter_customer_tasks(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Filter tasks containing the customer name."""
+        """Filter tasks containing the customer name - CORRECTED VERSION."""
+        # Filter for tasks that contain the customer name
         tasks_mask = df["Task name"].str.contains(self.customer_name, na=False)
-        # Exclude main customer task, keep only subtasks
-        filtered_df = df[tasks_mask].iloc[1:].copy()
+        customer_tasks = df[tasks_mask].copy()
+
+        # Exclude the main customer task (exact match), keep only subtasks
+        # This is the bug fix - we explicitly exclude the main task rather than assuming position
+        filtered_df = customer_tasks[
+            customer_tasks["Task name"] != self.customer_name
+        ].copy()
         filtered_df.reset_index(inplace=True, drop=True)
 
         # Extract subtask names (remove path)
-        task_paths_split = filtered_df["Task name"].str.split("->")
-        subtasks_only = pd.Series([ls[-1] for ls in task_paths_split])
-        filtered_df["Task name"] = subtasks_only
+        def extract_subtask_name(task_name):
+            if "->" in task_name:
+                return task_name.split("->")[-1]
+            return task_name
+
+        filtered_df["Task name"] = filtered_df["Task name"].apply(extract_subtask_name)
 
         return filtered_df
 
@@ -181,25 +190,33 @@ class TimesheetProcessor:
     def _format_date_german(self, date_str: str) -> str:
         """Format date string to German format."""
         try:
-            # Parse date format like "Sun Jun 1 2025"
-            date_obj = datetime.strptime(date_str, "%a %b %d %Y")
+            # Parse date format like "Mon May 5 2025"
+            # Set locale to C/POSIX to ensure English month names are parsed correctly
+            original_locale = locale.getlocale(locale.LC_TIME)
+            try:
+                locale.setlocale(locale.LC_TIME, "C")
+                date_obj = datetime.strptime(date_str, "%a %b %d %Y")
+            finally:
+                # Restore original locale
+                if original_locale[0] is not None:
+                    locale.setlocale(locale.LC_TIME, original_locale)
 
             # German day abbreviations
             german_days = {
-                0: "Mo",
-                1: "Di",
-                2: "Mi",
-                3: "Do",
-                4: "Fr",
-                5: "Sa",
-                6: "So",
+                0: "Mo",  # Monday
+                1: "Di",  # Tuesday
+                2: "Mi",  # Wednesday
+                3: "Do",  # Thursday
+                4: "Fr",  # Friday
+                5: "Sa",  # Saturday
+                6: "So",  # Sunday
             }
 
-            german_day = german_days.get(date_obj.weekday(), date_obj.strftime("%a"))
+            german_day = german_days.get(date_obj.weekday())
 
             # Format as "Di, 3.6.25"
             return f"{german_day}, {date_obj.day}.{date_obj.month}.{date_obj.strftime('%y')}"
-        except ValueError:
+        except (ValueError, locale.Error):
             return date_str
 
     def _create_detailed_series(self, df: pd.DataFrame) -> pd.Series:

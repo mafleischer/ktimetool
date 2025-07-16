@@ -21,6 +21,13 @@ dependencies = [
     "jinja2>=3.1.0",
 ]
 
+[project.optional-dependencies]
+tests = [
+  'pytest',
+  'pytest-cov',
+  'hypothesis'
+]
+
 [project.scripts]
 ktimetool = "ktimetool.cli:app"
 

@@ -35,7 +35,7 @@ def show(
     # Display summary
     console.print(Panel(f"[bold]Timesheet Report for: {name}[/bold]"))
     console.print(
-        f"[bold]Total Time:[/bold] {transformations.total_time_formatted} ({transformations.total_time_float:.1f}h)"
+        f"[bold]Total Time:[/bold] {transformations.total_time_formatted} ({transformations.total_time_float:.2f}h)"
     )
     console.print(f"[bold]Date Range:[/bold] {transformations.date_range}")
     console.print(f"[bold]Working Days:[/bold] {len(transformations.daily_aggregated)}")

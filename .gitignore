@@ -1,5 +1,6 @@
 **/__pycache__/
 **/.tox/
+**/.hypothesis/
 **/.nox/
 **/build/
 **/node_modules/
