@@ -192,56 +192,6 @@ class TestTimesheetProcessor:
         finally:
             csv_file.unlink()
 
-    #
-    # @given(csv_data_strategy())
-    # @settings(max_examples=50, deadline=None)
-    # def test_filter_customer_tasks_property(self, csv_data):
-    #     """Property-based test for customer task filtering."""
-    #     customer_name = "TestCustomer"
-    #     csv_file = self.create_temp_csv(csv_data)
-    #
-    #     try:
-    #         processor = TimesheetProcessor(csv_file, customer_name)
-    #         raw_data = pd.read_csv(csv_file)
-    #         filtered_data = processor._filter_customer_tasks(raw_data)
-    #
-    #         # Let's manually replicate what the original code does step by step
-    #         # 1. Filter for tasks containing customer name
-    #         tasks_mask = raw_data["Task name"].str.contains(customer_name, na=False)
-    #         customer_tasks = raw_data[tasks_mask]
-    #
-    #         # 2. Skip first row (iloc[1:]) and reset index
-    #         if len(customer_tasks) > 1:
-    #             expected_df = customer_tasks.iloc[1:].copy()
-    #             expected_df.reset_index(inplace=True, drop=True)
-    #
-    #             # 3. Extract subtask names (remove path)
-    #             task_paths_split = expected_df["Task name"].str.split("->")
-    #             subtasks_only = pd.Series([ls[-1] for ls in task_paths_split])
-    #             expected_df["Task name"] = subtasks_only
-    #
-    #             # Now compare with actual result
-    #             if not filtered_data.empty:
-    #                 assert len(filtered_data) == len(expected_df)
-    #                 pd.testing.assert_frame_equal(filtered_data, expected_df)
-    #             else:
-    #                 assert expected_df.empty
-    #         else:
-    #             # If only one or zero customer tasks, result should be empty
-    #             assert filtered_data.empty
-    #
-    #         # Properties that should always hold:
-    #         # 1. Subtask names should be extracted (no "->")
-    #         for task_name in filtered_data["Task name"]:
-    #             assert "->" not in task_name
-    #
-    #         # 2. Index should be reset
-    #         if not filtered_data.empty:
-    #             assert filtered_data.index.tolist() == list(range(len(filtered_data)))
-    #
-    #     finally:
-    #         csv_file.unlink()
-
     @given(st.text())
     def test_time_to_minutes_property(self, time_str):
         """Property-based test for time string conversion."""
@@ -478,97 +428,6 @@ class TestTimesheetProcessor:
         finally:
             csv_file.unlink()
 
-    # def test_filter_customer_tasks_bug_demonstration(self):
-    #     """Demonstrate the bug in _filter_customer_tasks when main task is not first."""
-    #     # Case 1: Main task is first (works correctly)
-    #     data_main_first = {
-    #         "Task name": [
-    #             "TestCustomer",
-    #             "TestCustomer->Subtask1",
-    #             "TestCustomer->Subtask2",
-    #         ],
-    #         "Mon May 5 2025": ["0:00", "1:30", "2:00"],
-    #     }
-    #
-    #     csv_file = self.create_temp_csv(data_main_first)
-    #     try:
-    #         processor = TimesheetProcessor(csv_file, "TestCustomer")
-    #         raw_data = pd.read_csv(csv_file)
-    #         filtered_data = processor._filter_customer_tasks(raw_data)
-    #
-    #         # Should correctly exclude main task and extract subtask names
-    #         assert len(filtered_data) == 2
-    #         assert list(filtered_data["Task name"]) == ["Subtask1", "Subtask2"]
-    #     finally:
-    #         csv_file.unlink()
-    #
-    #     # Case 2: Main task is not first (bug manifests)
-    #     data_main_not_first = {
-    #         "Task name": [
-    #             "TestCustomer->Subtask1",
-    #             "TestCustomer",
-    #             "TestCustomer->Subtask2",
-    #         ],
-    #         "Mon May 5 2025": ["1:30", "0:00", "2:00"],
-    #     }
-    #
-    #     csv_file = self.create_temp_csv(data_main_not_first)
-    #     try:
-    #         processor = TimesheetProcessor(csv_file, "TestCustomer")
-    #         raw_data = pd.read_csv(csv_file)
-    #         filtered_data = processor._filter_customer_tasks(raw_data)
-    #
-    #         # Bug demonstration: The original code does:
-    #         # 1. Filter customer tasks: ["TestCustomer->Subtask1", "TestCustomer", "TestCustomer->Subtask2"]
-    #         # 2. Skip first one (iloc[1:]): ["TestCustomer", "TestCustomer->Subtask2"]
-    #         # 3. Extract subtask names: ["TestCustomer", "Subtask2"]
-    #         # So the main task "TestCustomer" appears because it wasn't in first position
-    #         assert len(filtered_data) == 2
-    #         expected_names = [
-    #             "TestCustomer",
-    #             "Subtask2",
-    #         ]  # This is what the buggy code produces
-    #         assert list(filtered_data["Task name"]) == expected_names
-    #     finally:
-    #         csv_file.unlink()
-    #
-    #     # Case 3: Only main task exists
-    #     data_only_main = {
-    #         "Task name": ["TestCustomer", "OtherCustomer"],
-    #         "Mon May 5 2025": ["0:00", "1:00"],
-    #     }
-    #
-    #     csv_file = self.create_temp_csv(data_only_main)
-    #     try:
-    #         processor = TimesheetProcessor(csv_file, "TestCustomer")
-    #         raw_data = pd.read_csv(csv_file)
-    #         filtered_data = processor._filter_customer_tasks(raw_data)
-    #
-    #         # Only one customer task, so iloc[1:] results in empty dataframe
-    #         assert filtered_data.empty
-    #     finally:
-    #         csv_file.unlink()
-    #
-    #     # Case 4: Duplicate main tasks
-    #     data_duplicate_main = {
-    #         "Task name": ["TestCustomer", "TestCustomer", "TestCustomer->Subtask1"],
-    #         "Mon May 5 2025": ["0:00", "0:00", "1:30"],
-    #     }
-    #
-    #     csv_file = self.create_temp_csv(data_duplicate_main)
-    #     try:
-    #         processor = TimesheetProcessor(csv_file, "TestCustomer")
-    #         raw_data = pd.read_csv(csv_file)
-    #         filtered_data = processor._filter_customer_tasks(raw_data)
-    #
-    #         # Original code skips first customer task, keeps the rest
-    #         # Result should be ["TestCustomer", "Subtask1"]
-    #         assert len(filtered_data) == 2
-    #         expected_names = ["TestCustomer", "Subtask1"]
-    #         assert list(filtered_data["Task name"]) == expected_names
-    #     finally:
-    #         csv_file.unlink()
-
     def test_filter_customer_tasks_corrected_logic(self):
         """Test how the method should work with corrected logic."""
         # This test shows what the corrected implementation should do
@@ -738,5 +597,91 @@ class TestTimesheetProcessor:
         assert processor.customer_name == "TestCustomer"
 
 
-if __name__ == "__main__":
-    pytest.main([__file__, "-v"])
+class TestTimesheetProcessorPrecision:
+    """Test suite for timesheet processor calculations."""
+
+    def setup_method(self):
+        """Set up test fixtures."""
+        self.temp_dir = tempfile.mkdtemp()
+        self.csv_file = Path(self.temp_dir) / "test.csv"
+
+    @given(
+        hours=st.integers(min_value=0, max_value=23),
+        minutes=st.integers(min_value=0, max_value=59),
+    )
+    @settings(max_examples=100, deadline=None)
+    def test_time_conversion_accuracy(self, hours, minutes):
+        """Test time conversion methods for accuracy."""
+        processor = TimesheetProcessor(self.csv_file, "Test Customer")
+
+        # Create time string
+        time_str = f"{hours}:{minutes:02d}"
+
+        # Convert to minutes and back
+        total_minutes = processor._time_to_minutes(time_str)
+        converted_back = processor._minutes_to_time(total_minutes)
+        float_hours = processor._minutes_to_float(total_minutes)
+
+        # Verify calculations
+        expected_minutes = hours * 60 + minutes
+        expected_float = round(expected_minutes / 60.0, 2)
+
+        assert total_minutes == expected_minutes, (
+            f"Minutes conversion failed: {time_str} -> {total_minutes} (expected {expected_minutes})"
+        )
+        assert float_hours == expected_float, (
+            f"Float conversion failed: {total_minutes} -> {float_hours} (expected {expected_float})"
+        )
+
+        # Converting back should give same result (for non-zero times)
+        if total_minutes > 0:
+            assert converted_back == time_str, (
+                f"Round-trip conversion failed: {time_str} -> {converted_back}"
+            )
+
+    def test_edge_cases_time_conversion(self):
+        """Test edge cases in time conversion."""
+        processor = TimesheetProcessor(self.csv_file, "Test Customer")
+
+        # Test zero time
+        assert processor._time_to_minutes("0:00") == 0
+        assert processor._minutes_to_time(0) == "0:00"
+        assert processor._minutes_to_float(0) == 0.0
+
+        # Test invalid formats
+        assert processor._time_to_minutes("invalid") == 0
+        assert processor._time_to_minutes("25:00") == 1500  # Should still work
+        assert processor._time_to_minutes("") == 0
+        assert processor._time_to_minutes("1:2:3") == 0  # Invalid format
+
+        # Test boundary values
+        assert processor._time_to_minutes("23:59") == 1439
+        assert processor._minutes_to_time(1439) == "23:59"
+
+        # Test rounding behavior for minutes to float
+        assert processor._minutes_to_float(1) == 0.02  # 1/60 = 0.0167... -> 0.02
+        assert processor._minutes_to_float(30) == 0.5  # 30/60 = 0.5
+        assert processor._minutes_to_float(61) == 1.02  # 61/60 = 1.0167... -> 1.02
+
+    def test_processor_rounding_consistency(self):
+        """Test that the processor's rounding is consistent with invoice calculations."""
+        processor = TimesheetProcessor(self.csv_file, "Test Customer")
+
+        # Test cases that were causing issues
+        test_cases = [
+            ("0:01", 1, 0.02),  # 1 minute -> 0.02 hours
+            ("0:02", 2, 0.03),  # 2 minutes -> 0.03 hours
+            ("1:00", 60, 1.0),  # 60 minutes -> 1.0 hours
+            ("1:01", 61, 1.02),  # 61 minutes -> 1.02 hours
+        ]
+
+        for time_str, expected_minutes, expected_hours in test_cases:
+            minutes = processor._time_to_minutes(time_str)
+            hours = processor._minutes_to_float(minutes)
+
+            assert minutes == expected_minutes, (
+                f"Minutes conversion failed for {time_str}: got {minutes}, expected {expected_minutes}"
+            )
+            assert hours == expected_hours, (
+                f"Hours conversion failed for {time_str}: got {hours}, expected {expected_hours}"
+            )
