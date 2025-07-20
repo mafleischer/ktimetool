@@ -74,12 +74,15 @@ class InvoiceGenerator:
             task_names = list(self.transformations.task_totals.keys())
             description = ", ".join(task_names)
 
+            # Apply currency rounding to the total
+            item_total = round(total_hours * rate, 2)
+
             item = {
                 "description": description,
                 "quantity": total_hours,
                 "unit_price": rate,
                 "tax": tax,
-                "total": total_hours * rate,
+                "total": item_total,
             }
             items.append(item)
         else:
@@ -88,12 +91,15 @@ class InvoiceGenerator:
                 minutes = processor._time_to_minutes(time_str)
                 hours = processor._minutes_to_float(minutes)
 
+                # Apply currency rounding to each item total
+                item_total = round(hours * rate, 2)
+
                 item = {
                     "description": task_name,
                     "quantity": hours,
                     "unit_price": rate,
                     "tax": tax,
-                    "total": hours * rate,
+                    "total": item_total,
                 }
                 items.append(item)
 
@@ -177,6 +183,11 @@ class InvoiceGenerator:
         subtotal = sum(item["total"] for item in items)
         vat_amount = subtotal * base_data["invoice"]["vat"]
         total = subtotal + vat_amount
+
+        # Apply proper currency rounding to avoid floating point precision issues
+        subtotal = round(subtotal, 2)
+        vat_amount = round(vat_amount, 2)
+        total = round(total, 2)
 
         return {
             "items": items,
