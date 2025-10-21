@@ -9,6 +9,7 @@ from typing import Dict, List
 
 import jinja2
 from weasyprint import HTML
+from facturx import generate_from_file
 
 
 class InvoiceGenerator:
@@ -117,12 +118,12 @@ class InvoiceGenerator:
         base_data["invoice"]["invoice_date"] = today.strftime("%d.%m.%y")
 
         # Add computed items
-        base_data["invoice"]["items"] = self._create_invoice_items(
+        base_data["invoice"]["invoice_items"] = self._create_invoice_items(
             processor, task_total
         )
 
         # Calculate totals
-        subtotal = sum(item["total"] for item in base_data["invoice"]["items"])
+        subtotal = sum(item["total"] for item in base_data["invoice"]["invoice_items"])
         vat_amount = subtotal * base_data["invoice"]["vat"]
         total = subtotal + vat_amount
 
@@ -159,8 +160,27 @@ class InvoiceGenerator:
 
         return template.render(**invoice_data)
 
+    def _render_xml(self, invoice_data: Dict) -> str:
+        """Render XML template with invoice data for facture-x."""
+        template_file = self.invoice_templates_dir / f"{self.name}.factur-x.xml"
+
+        if not template_file.exists():
+            raise FileNotFoundError(f"XML template not found: {template_file}")
+
+        # Load and render template
+        with open(template_file, "r", encoding="utf-8") as f:
+            template_content = f.read()
+
+        # Set up Jinja2 environment with template directory for proper file loading
+        template_env = jinja2.Environment(
+            loader=jinja2.FileSystemLoader(self.invoice_templates_dir)
+        )
+        template = template_env.get_template(f"{self.name}.factur-x.xml")
+
+        return template.render(invoice=invoice_data["invoice"])
+
     def generate_files(self, processor, task_total: bool = True) -> Dict[str, Path]:
-        """Generate invoice files (PDF only)."""
+        """Generate invoice files (PDF and facture-x PDF)."""
         invoice_data = self._prepare_invoice_data(processor, task_total)
         html_content = self._render_html(invoice_data)
 
@@ -172,6 +192,18 @@ class InvoiceGenerator:
         HTML(string=html_content, base_url=str(self.invoice_templates_dir)).write_pdf(
             pdf_path
         )
+
+        # Generate facture-x PDF
+        try:
+            # Render XML template with invoice data
+            xml_content = self._render_xml(invoice_data)
+            
+            # Generate facture-x PDF from regular PDF and XML (overwrites the regular PDF)
+            generate_from_file(str(pdf_path), xml_content, output_pdf_file=str(pdf_path), check_xsd=False)
+            
+        except FileNotFoundError:
+            # If XML template doesn't exist, skip facture-x generation
+            print(f"Warning: XML template not found for {self.name}, skipping facture-x generation")
 
         return {"pdf": pdf_path}
 
