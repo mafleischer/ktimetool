@@ -1,13 +1,14 @@
 """Export functionality for different formats."""
 
-import pandas as pd
-from pathlib import Path
-from datetime import datetime
 import locale
+from datetime import datetime
+from pathlib import Path
+
+import pandas as pd
+import weasyprint
+from jinja2 import Template
 from openpyxl import load_workbook
 from openpyxl.drawing.image import Image
-from jinja2 import Template
-import weasyprint
 
 from .transformations import Transformations
 
@@ -205,7 +206,7 @@ class ExcelExporter(BaseExporter):
         signature_row = len(df) + 6
         current_date = datetime.now().strftime("%d.%m.%y")
         sheet.cell(row=signature_row, column=2, value=f"Unterschrift: {current_date}")
-        sheet.cell(row=signature_row + 3, column=2, value="Abnahme SSE:")
+        sheet.cell(row=signature_row + 3, column=2, value="Abnahme:")
 
         # Add signature image if it exists
         signature_path = Path.home() / "ktimetool" / "include" / "signature.png"
@@ -256,6 +257,7 @@ class PDFExporter(BaseExporter):
                 .signature p { margin: 20px 0; }
                 .signature-container { display: flex; align-items: center; gap: 20px; }
                 .signature-image { max-width: 200px; max-height: 100px; }
+                .signature-header { display: flex; justify-content: space-between; }
             </style>
         </head>
         <body>
@@ -289,7 +291,10 @@ class PDFExporter(BaseExporter):
             </table>
             
             <div class="signature">
-                <p>Unterschrift:</p>
+                <div class="signature-header">
+                    <p>Unterschrift:</p>
+                    <p>Abnahme:</p>
+                </div>
                 <div class="signature-container">
                     <span>{{ current_date }}, </span>
                     {% if signature_path %}
