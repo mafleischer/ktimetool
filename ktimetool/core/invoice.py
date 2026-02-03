@@ -8,8 +8,8 @@ from pathlib import Path
 from typing import Dict, List
 
 import jinja2
-from weasyprint import HTML
 from facturx import generate_from_file
+from weasyprint import HTML
 
 
 class InvoiceGenerator:
@@ -137,8 +137,6 @@ class InvoiceGenerator:
         base_data["invoice"]["customer_name"] = self.transformations.customer_name
         base_data["invoice"]["date_range"] = self.transformations.date_range
 
-        print(base_data)
-
         return base_data
 
     def _render_html(self, invoice_data: Dict) -> str:
@@ -197,13 +195,20 @@ class InvoiceGenerator:
         try:
             # Render XML template with invoice data
             xml_content = self._render_xml(invoice_data)
-            
+
             # Generate facture-x PDF from regular PDF and XML (overwrites the regular PDF)
-            generate_from_file(str(pdf_path), xml_content, output_pdf_file=str(pdf_path), check_xsd=False)
-            
+            generate_from_file(
+                str(pdf_path),
+                xml_content,
+                output_pdf_file=str(pdf_path),
+                check_xsd=False,
+            )
+
         except FileNotFoundError:
             # If XML template doesn't exist, skip facture-x generation
-            print(f"Warning: XML template not found for {self.name}, skipping facture-x generation")
+            print(
+                f"Warning: XML template not found for {self.name}, skipping facture-x generation"
+            )
 
         return {"pdf": pdf_path}
 
