@@ -136,8 +136,49 @@ class InvoiceGenerator:
         # Add transformation data
         base_data["invoice"]["customer_name"] = self.transformations.customer_name
         base_data["invoice"]["date_range"] = self.transformations.date_range
+        base_data["invoice"]["for_months"] = self._calculate_for_months()
 
         return base_data
+
+    def _calculate_for_months(self) -> str:
+        """Calculate the for_months string from date_range.
+
+        Returns format like "10/2025" or "10/2025, 11/2025".
+        """
+        date_range = self.transformations.date_range
+        if not date_range:
+            return ""
+
+        # Parse start and end dates from date_range
+        # Format is either "DD-MM to DD-MM YYYY" or "DD-MM-YYYY to DD-MM-YYYY"
+        parts = date_range.split(" to ")
+        if len(parts) != 2:
+            return ""
+
+        start_part = parts[0].strip()
+        end_part = parts[1].strip()
+
+        # Extract month and year from end part (always has year)
+        end_split = end_part.replace(" ", "-").split("-")
+        end_month = int(end_split[1])
+        end_year = int(end_split[2])
+
+        # Extract month from start part
+        start_split = start_part.split("-")
+        start_month = int(start_split[1])
+        start_year = int(start_split[2]) if len(start_split) == 3 else end_year
+
+        # Collect unique months
+        months = []
+        current_year, current_month = start_year, start_month
+        while (current_year, current_month) <= (end_year, end_month):
+            months.append(f"{current_month:02d}/{current_year}")
+            current_month += 1
+            if current_month > 12:
+                current_month = 1
+                current_year += 1
+
+        return ", ".join(months)
 
     def _render_html(self, invoice_data: Dict) -> str:
         """Render HTML template with invoice data."""

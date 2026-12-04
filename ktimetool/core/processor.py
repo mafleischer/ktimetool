@@ -248,8 +248,15 @@ class TimesheetProcessor:
         for col in date_columns:
             try:
                 # Parse date format like "Sun Jun 1 2025"
-                date_obj = datetime.strptime(col, "%a %b %d %Y")
-                dates.append(date_obj)
+                # Use locale-independent parsing (C locale) since CSV has English dates
+                import locale as loc
+                old_locale = loc.getlocale(loc.LC_TIME)
+                try:
+                    loc.setlocale(loc.LC_TIME, "C")
+                    date_obj = datetime.strptime(col, "%a %b %d %Y")
+                    dates.append(date_obj)
+                finally:
+                    loc.setlocale(loc.LC_TIME, old_locale)
             except ValueError:
                 continue
 
