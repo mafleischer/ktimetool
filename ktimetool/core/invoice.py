@@ -11,6 +11,8 @@ import jinja2
 from facturx import generate_from_file
 from weasyprint import HTML
 
+from ktimetool.core.invoice_gen_xml import generate_xml
+
 
 class InvoiceGenerator:
     """Handles invoice generation from timesheet data."""
@@ -65,8 +67,8 @@ class InvoiceGenerator:
 
         # Load base invoice data to get rate and tax
         base_data = self._load_invoice_data()
-        rate = base_data["invoice"]["rate"]
-        tax = base_data["invoice"]["vat"] * 100  # Convert to percentage
+        rate = base_data["buyer_data"]["rate"]
+        tax = base_data["buyer_data"]["vat"] * 100  # Convert to percentage
 
         if task_total:
             # Combine all tasks into one position
@@ -114,29 +116,31 @@ class InvoiceGenerator:
         invoice_number = self._get_next_invoice_number()
         today = datetime.now()
 
-        base_data["invoice"]["invoice_number"] = invoice_number
-        base_data["invoice"]["invoice_date"] = today.strftime("%d.%m.%y")
+        base_data["invoice_number"] = invoice_number
+        date_fmt = "%d.%m.%y"
+        base_data["invoice_date_fmt"] = date_fmt
+        base_data["invoice_date"] = today.strftime(date_fmt)
 
         # Add computed items
-        base_data["invoice"]["invoice_items"] = self._create_invoice_items(
+        base_data["invoice_items"] = self._create_invoice_items(
             processor, task_total
         )
 
         # Calculate totals
-        subtotal = sum(item["total"] for item in base_data["invoice"]["invoice_items"])
-        vat_amount = subtotal * base_data["invoice"]["vat"]
+        subtotal = sum(item["total"] for item in base_data["invoice_items"])
+        vat_amount = subtotal * base_data["buyer_data"]["vat"]
         total = subtotal + vat_amount
 
         # Format with German number formatting (comma as decimal separator)
-        base_data["invoice"]["subtotal"] = f"{subtotal:.2f}".replace(".", ",")
-        base_data["invoice"]["vat_amount"] = f"{vat_amount:.2f}".replace(".", ",")
-        base_data["invoice"]["total"] = f"{total:.2f}".replace(".", ",")
-        base_data["invoice"]["vat_rate"] = f"{base_data['invoice']['vat'] * 100:.0f}"
+        base_data["subtotal"] = f"{subtotal:.2f}".replace(".", ",")
+        base_data["vat_amount"] = f"{vat_amount:.2f}".replace(".", ",")
+        base_data["total"] = f"{total:.2f}".replace(".", ",")
+        base_data["vat_rate"] = f"{base_data['buyer_data']['vat'] * 100:.0f}"
 
         # Add transformation data
-        base_data["invoice"]["customer_name"] = self.transformations.customer_name
-        base_data["invoice"]["date_range"] = self.transformations.date_range
-        base_data["invoice"]["for_months"] = self._calculate_for_months()
+        base_data["customer_name"] = self.transformations.customer_name
+        base_data["date_range"] = self.transformations.date_range
+        base_data["for_months"] = self._calculate_for_months()
 
         return base_data
 
@@ -199,33 +203,14 @@ class InvoiceGenerator:
 
         return template.render(**invoice_data)
 
-    def _render_xml(self, invoice_data: Dict) -> str:
-        """Render XML template with invoice data for facture-x."""
-        template_file = self.invoice_templates_dir / f"{self.name}.factur-x.xml"
-
-        if not template_file.exists():
-            raise FileNotFoundError(f"XML template not found: {template_file}")
-
-        # Load and render template
-        with open(template_file, "r", encoding="utf-8") as f:
-            template_content = f.read()
-
-        # Set up Jinja2 environment with template directory for proper file loading
-        template_env = jinja2.Environment(
-            loader=jinja2.FileSystemLoader(self.invoice_templates_dir)
-        )
-        template = template_env.get_template(f"{self.name}.factur-x.xml")
-
-        return template.render(invoice=invoice_data["invoice"])
-
     def generate_files(self, processor, task_total: bool = True) -> Dict[str, Path]:
         """Generate invoice files (PDF and facture-x PDF)."""
         invoice_data = self._prepare_invoice_data(processor, task_total)
         html_content = self._render_html(invoice_data)
 
         # Generate PDF with correct filename format
-        customer_id = invoice_data["invoice"]["customer_id"]
-        invoice_number = invoice_data["invoice"]["invoice_number"]
+        customer_id = invoice_data["buyer_data"]["customer_id"]
+        invoice_number = invoice_data["invoice_number"]
         pdf_path = self.out_dir / f"R{customer_id}-{invoice_number}.pdf"
 
         HTML(string=html_content, base_url=str(self.invoice_templates_dir)).write_pdf(
@@ -234,8 +219,7 @@ class InvoiceGenerator:
 
         # Generate facture-x PDF
         try:
-            # Render XML template with invoice data
-            xml_content = self._render_xml(invoice_data)
+            xml_content = generate_xml(invoice_data)
 
             # Generate facture-x PDF from regular PDF and XML (overwrites the regular PDF)
             generate_from_file(
@@ -259,7 +243,7 @@ class InvoiceGenerator:
         items = self._create_invoice_items(processor, task_total)
 
         subtotal = sum(item["total"] for item in items)
-        vat_amount = subtotal * base_data["invoice"]["vat"]
+        vat_amount = subtotal * base_data["buyer_data"]["vat"]
         total = subtotal + vat_amount
 
         # Apply proper currency rounding to avoid floating point precision issues
@@ -270,7 +254,7 @@ class InvoiceGenerator:
         return {
             "items": items,
             "subtotal": subtotal,
-            "vat_rate": base_data["invoice"]["vat"],
+            "vat_rate": base_data["buyer_data"]["vat"],
             "vat_amount": vat_amount,
             "total": total,
             "customer_name": self.transformations.customer_name,
