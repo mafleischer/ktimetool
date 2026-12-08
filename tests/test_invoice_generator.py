@@ -62,7 +62,7 @@ def invoice_data_strategy(draw):
         )
     )
 
-    return {"invoice": {"rate": rate, "vat": vat, "customer_id": customer_id}}
+    return {"buyer_data": {"rate": rate, "vat": vat, "customer_id": customer_id}}
 
 
 class TestInvoiceCalculations:
@@ -147,7 +147,7 @@ class TestInvoiceCalculations:
                     minutes
                 )  # This includes rounding
                 expected_total = round(
-                    expected_hours * invoice_data["invoice"]["rate"], 2
+                    expected_hours * invoice_data["buyer_data"]["rate"], 2
                 )
 
                 # Assertions - should be exact since we're using the same logic
@@ -157,10 +157,10 @@ class TestInvoiceCalculations:
                 assert item["total"] == expected_total, (
                     f"Total calculation incorrect for {task_name}: got {item['total']}, expected {expected_total}"
                 )
-                assert item["unit_price"] == invoice_data["invoice"]["rate"], (
+                assert item["unit_price"] == invoice_data["buyer_data"]["rate"], (
                     f"Rate incorrect for {task_name}"
                 )
-                assert item["tax"] == invoice_data["invoice"]["vat"] * 100, (
+                assert item["tax"] == invoice_data["buyer_data"]["vat"] * 100, (
                     f"Tax percentage incorrect for {task_name}"
                 )
 
@@ -195,7 +195,7 @@ class TestInvoiceCalculations:
 
             item = items[0]
             expected_total = round(
-                expected_total_hours * invoice_data["invoice"]["rate"], 2
+                expected_total_hours * invoice_data["buyer_data"]["rate"], 2
             )
 
             # Verify calculations - should be exact
@@ -205,10 +205,10 @@ class TestInvoiceCalculations:
             assert item["total"] == expected_total, (
                 f"Combined total calculation incorrect: got {item['total']}, expected {expected_total}"
             )
-            assert item["unit_price"] == invoice_data["invoice"]["rate"], (
+            assert item["unit_price"] == invoice_data["buyer_data"]["rate"], (
                 "Rate incorrect"
             )
-            assert item["tax"] == invoice_data["invoice"]["vat"] * 100, (
+            assert item["tax"] == invoice_data["buyer_data"]["vat"] * 100, (
                 "Tax percentage incorrect"
             )
 
@@ -245,7 +245,7 @@ class TestInvoiceCalculations:
             )
             expected_subtotal = round(sum(item["total"] for item in items), 2)
             expected_vat_amount = round(
-                expected_subtotal * invoice_data["invoice"]["vat"], 2
+                expected_subtotal * invoice_data["buyer_data"]["vat"], 2
             )
             expected_total = round(expected_subtotal + expected_vat_amount, 2)
 
@@ -259,7 +259,7 @@ class TestInvoiceCalculations:
             assert summary["total"] == expected_total, (
                 f"Total calculation incorrect: got {summary['total']}, expected {expected_total}"
             )
-            assert summary["vat_rate"] == invoice_data["invoice"]["vat"], (
+            assert summary["vat_rate"] == invoice_data["buyer_data"]["vat"], (
                 "VAT rate incorrect"
             )
 
@@ -293,9 +293,9 @@ class TestInvoiceCalculations:
                 )
 
                 # Check German formatting (comma as decimal separator)
-                subtotal_str = invoice_data_prepared["invoice"]["subtotal"]
-                vat_amount_str = invoice_data_prepared["invoice"]["vat_amount"]
-                total_str = invoice_data_prepared["invoice"]["total"]
+                subtotal_str = invoice_data_prepared["subtotal"]
+                vat_amount_str = invoice_data_prepared["vat_amount"]
+                total_str = invoice_data_prepared["total"]
 
                 # All should use comma as decimal separator if they have decimal places
                 if "." in subtotal_str:
@@ -348,7 +348,7 @@ class TestInvoiceCalculations:
         self.mock_transformations.task_totals = {"Task 1": "0:00", "Task 2": "0:00"}
         self.mock_transformations.total_time_float = 0.0
 
-        invoice_data = {"invoice": {"rate": 100.0, "vat": 0.19, "customer_id": "TEST"}}
+        invoice_data = {"buyer_data": {"rate": 100.0, "vat": 0.19, "customer_id": "TEST"}}
 
         invoice_gen = InvoiceGenerator("test", self.mock_transformations, self.out_dir)
 
@@ -376,7 +376,7 @@ class TestInvoiceCalculations:
         expected_hours = round(minutes / 60.0, 2)  # 3.67 hours
         self.mock_transformations.total_time_float = expected_hours
 
-        invoice_data = {"invoice": {"rate": 85.0, "vat": 0.19, "customer_id": "TEST"}}
+        invoice_data = {"buyer_data": {"rate": 85.0, "vat": 0.19, "customer_id": "TEST"}}
 
         invoice_gen = InvoiceGenerator("test", self.mock_transformations, self.out_dir)
 
@@ -415,7 +415,7 @@ class TestInvoiceCalculations:
         self.mock_transformations.total_time_float = expected_total_hours
 
         invoice_data = {
-            "invoice": {
+            "buyer_data": {
                 "rate": 1.0,
                 "vat": 0.333333,
                 "customer_id": "TEST",
@@ -456,7 +456,7 @@ class TestInvoiceCalculations:
         expected_hours = round(1 / 60.0, 2)  # 0.02 hours
         self.mock_transformations.total_time_float = expected_hours
 
-        invoice_data = {"invoice": {"rate": 1.75, "vat": 0.0, "customer_id": "TEST"}}
+        invoice_data = {"buyer_data": {"rate": 1.75, "vat": 0.0, "customer_id": "TEST"}}
         invoice_gen = InvoiceGenerator("test", self.mock_transformations, self.out_dir)
 
         with patch.object(invoice_gen, "_load_invoice_data", return_value=invoice_data):
@@ -471,7 +471,7 @@ class TestInvoiceCalculations:
             )
 
         # Test case 2: 1 minute with rate 0.25
-        invoice_data["invoice"]["rate"] = 0.25
+        invoice_data["buyer_data"]["rate"] = 0.25
         with patch.object(invoice_gen, "_load_invoice_data", return_value=invoice_data):
             items = invoice_gen._create_invoice_items(
                 self.mock_processor, task_total=True
