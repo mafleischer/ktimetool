@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ktimetool"
-version = "0.1.0"
+version = "1.0.0"
 description = "A CLI tool for processing KTimeTracker exports into timesheets and invoices"
 authors = [
     {name = "Your Name", email = "your.email@example.com"},
